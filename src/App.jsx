@@ -25,6 +25,8 @@ import {
   syncEnabled,
 } from './lib/store'
 import { supabase, signOut as authSignOut } from './lib/supabase'
+import { isNativeApp } from './lib/platform'
+import { App as NativeApp } from '@capacitor/app'
 import { useBellDetector } from './useBellDetector'
 import Counter from './screens/Counter'
 import Setup from './screens/Setup'
@@ -468,6 +470,22 @@ function App() {
     },
     [bellListening, stopBell]
   )
+
+  // Android back button: go back to the counter, and leave the app from there
+  const screenRef = useRef(screen)
+  useEffect(() => {
+    screenRef.current = screen
+  }, [screen])
+  useEffect(() => {
+    if (!isNativeApp) return
+    const sub = NativeApp.addListener('backButton', () => {
+      if (screenRef.current === 'counter' || cfg.onboarded === false) NativeApp.minimizeApp()
+      else go('counter')
+    })
+    return () => {
+      sub.then(h => h.remove())
+    }
+  }, [go, cfg.onboarded])
 
   const common = { go, syncStatus }
 

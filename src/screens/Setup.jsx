@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { syncEnabled } from '../lib/store'
+import { ANDROID_APK_URL, isAndroidWeb } from '../lib/platform'
 import { Header, Icon, SyncBadge } from './ui'
 
 const PRESETS = [
@@ -59,6 +60,19 @@ export default function Setup({ go, syncStatus, settings, mantra, image, current
           </span>
           <Icon name="chevron" size={18} />
         </button>
+      )}
+
+      {isAndroidWeb && (
+        <a className="account-row app-download" href={ANDROID_APK_URL} download>
+          <span className="account-avatar" aria-hidden="true">
+            <Icon name="download" size={18} />
+          </span>
+          <span className="radio-body">
+            <span className="radio-label">Get the Android app</span>
+            <span className="radio-sub">Install Sumiran on your phone — works like any other app</span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </a>
       )}
 
       <section className="section">

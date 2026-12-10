@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { TRADITIONS, syncEnabled } from '../lib/store'
+import { ANDROID_APK_URL, isAndroidWeb } from '../lib/platform'
 import AuthForm from './AuthForm'
 import { Icon } from './ui'
 
@@ -66,6 +67,11 @@ export default function Welcome({ mantras, account, adopting, onSaveMantra, onFi
             <button className="btn-ghost wide" onClick={() => setStep('signin')}>
               I already have an account
             </button>
+          )}
+          {isAndroidWeb && (
+            <a className="link-btn center-self" href={ANDROID_APK_URL} download>
+              <Icon name="download" size={16} /> Download the Android app
+            </a>
           )}
         </div>
       </main>

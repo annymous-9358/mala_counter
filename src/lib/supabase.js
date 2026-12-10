@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { isNativeApp } from './platform'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -8,7 +9,8 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const supabase = url && anonKey ? createClient(url, anonKey) : null
 
 // "Continue with Google" is shown only when Google sign-in is enabled in Supabase
-export const googleEnabled = import.meta.env.VITE_AUTH_GOOGLE === 'true'
+// (and not in the installed app, where the web sign-in page cannot return to the app)
+export const googleEnabled = import.meta.env.VITE_AUTH_GOOGLE === 'true' && !isNativeApp
 
 let anonPromise = null
 
@@ -38,7 +40,8 @@ export async function getUserId() {
 export async function sendLoginCode(email) {
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
+    // In the installed app people type the code; the link in the email opens the website.
+    options: { shouldCreateUser: true, ...(isNativeApp ? {} : { emailRedirectTo: window.location.origin }) },
   })
   if (error) throw error
 }

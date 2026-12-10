@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare Pages
+name: Build app and deploy to Cloudflare Pages
 
 on:
   push:
@@ -10,26 +10,74 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       deployments: write
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - run: npm ci
+
+      # ---- Website ----
       - run: npm run build
 
+      # ---- Android app ----
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Copy the website into the Android project
+        run: npx cap sync android
+
+      - name: Prepare the signing key
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sumiran.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/sumiran.keystore" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          ls -la app/build/outputs/apk/release
+
+      - name: Publish the APK next to the website
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk dist/Sumiran.apk
+          ls -la dist/Sumiran.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sumiran-android-${{ github.run_number }}
+          path: dist/Sumiran.apk
+
+      # ---- Upload to Cloudflare ----
       - name: Upload to Cloudflare Pages
+        if: env.CF_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: cd87a92cd463419a9c7251f4466c3768
           wranglerVersion: '4'
           command: pages deploy dist --project-name=sumiran --branch=main --commit-dirty=true
+
+      - name: Cloudflare token missing
+        if: env.CF_TOKEN == ''
+        run: echo "::warning::Add the CLOUDFLARE_API_TOKEN repository secret to publish the site (see README)."

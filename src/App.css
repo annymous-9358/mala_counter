@@ -1286,3 +1286,8 @@
 .steps span.on {
   background: var(--accent);
 }
+
+.app-download {
+  text-decoration: none;
+  color: var(--text);
+}

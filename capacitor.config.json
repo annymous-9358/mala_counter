@@ -1,0 +1,18 @@
+{
+  "appId": "app.sumiran.counter",
+  "appName": "Sumiran",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#12141C"
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}
