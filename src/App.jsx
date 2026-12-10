@@ -4,24 +4,37 @@ import {
   BUILTIN_IMAGES,
   BUILTIN_MANTRAS,
   DEFAULT_SETTINGS,
+  clearLocalData,
   elapsedOf,
   flushPending,
+  getAccountId,
+  getProfileAt,
+  isFirstVisit,
   load,
   migrateLegacy,
   newId,
+  pullProfile,
   pullRemote,
+  pushProfile,
   queue,
+  rekeyLocalData,
   resizeImage,
   save,
+  setAccountId,
+  setProfileAt,
   syncEnabled,
 } from './lib/store'
+import { supabase, signOut as authSignOut } from './lib/supabase'
 import { useBellDetector } from './useBellDetector'
 import Counter from './screens/Counter'
 import Setup from './screens/Setup'
 import History from './screens/History'
 import Mantras from './screens/Mantras'
 import BellTraining from './screens/BellTraining'
+import Welcome from './screens/Welcome'
+import Account from './screens/Account'
 
+const FIRST_VISIT = isFirstVisit()
 migrateLegacy()
 
 const EMPTY_CURRENT = { count: 0, malaNo: 1, timer: { elapsed: 0, startedAt: null }, startedAt: null }
@@ -44,7 +57,7 @@ function vibrate(pattern) {
 
 function App() {
   const [screen, setScreen] = useState('counter')
-  const [settings, setSettings] = usePersisted('settings', DEFAULT_SETTINGS)
+  const [settings, setSettings] = usePersisted('settings', { ...DEFAULT_SETTINGS, onboarded: !FIRST_VISIT })
   const [userMantras, setUserMantras] = usePersisted('mantras', [])
   const [userImages, setUserImages] = usePersisted('images', [])
   const [sessions, setSessions] = usePersisted('sessions', [])
@@ -52,6 +65,7 @@ function App() {
   const [completed, setCompleted] = useState(null) // session just finished (non-repeat mode)
   const [toast, setToast] = useState(null)
   const [syncStatus, setSyncStatus] = useState(syncEnabled ? 'syncing' : 'off')
+  const [authUser, setAuthUser] = useState(null) // signed-in Supabase user (may be anonymous)
 
   const cfg = { ...DEFAULT_SETTINGS, ...settings, bell: { ...DEFAULT_SETTINGS.bell, ...settings.bell } }
   const mantras = useMemo(() => [...BUILTIN_MANTRAS, ...userMantras], [userMantras])
@@ -73,6 +87,17 @@ function App() {
     const id = setTimeout(() => setToast(null), 2600)
     return () => clearTimeout(id)
   }, [toast])
+
+  // ---- Account ----------------------------------------------------------------
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => setAuthUser(data.session?.user ?? null))
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  const account = authUser && !authUser.is_anonymous ? authUser : null
 
   // ---- Sync with Supabase ------------------------------------------------
   const sync = useCallback(async () => {
@@ -109,12 +134,6 @@ function App() {
     }
   }, [setSessions, setUserMantras, setUserImages])
 
-  useEffect(() => {
-    sync()
-    window.addEventListener('online', sync)
-    return () => window.removeEventListener('online', sync)
-  }, [sync])
-
   const pushChange = useCallback(
     op => {
       queue(op)
@@ -132,6 +151,116 @@ function App() {
     },
     []
   )
+
+  // ---- Profile sync: mantra choice, settings and the mala in progress -------
+  // Last change wins: whichever device changed them most recently.
+  const profileReady = useRef(false)
+  const applyingRemote = useRef(false)
+
+  const applyRemoteProfile = useCallback(
+    remote => {
+      applyingRemote.current = true
+      if (remote.settings && Object.keys(remote.settings).length) {
+        setSettings({ ...remote.settings, onboarded: true })
+      }
+      if (remote.current && typeof remote.current.count === 'number') setCurrent(remote.current)
+      setProfileAt(remote.updatedAt)
+    },
+    [setSettings, setCurrent]
+  )
+
+  const pullProfileIfNewer = useCallback(async () => {
+    if (!syncEnabled || !navigator.onLine) return
+    try {
+      const remote = await pullProfile()
+      if (remote && remote.updatedAt > getProfileAt()) applyRemoteProfile(remote)
+    } catch (err) {
+      console.warn('Could not load profile', err)
+    } finally {
+      profileReady.current = true
+    }
+  }, [applyRemoteProfile])
+
+  useEffect(() => {
+    const refresh = async () => {
+      await pullProfileIfNewer()
+      await sync()
+    }
+    refresh()
+    const onVisible = () => document.visibilityState === 'visible' && refresh()
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [sync, pullProfileIfNewer])
+
+  // Push local changes to settings / progress (a moment after they happen)
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    if (applyingRemote.current) {
+      applyingRemote.current = false
+      return
+    }
+    if (!syncEnabled || settings.onboarded === false) return
+    setProfileAt(Date.now())
+    if (!profileReady.current) return
+    const id = setTimeout(() => {
+      pushProfile({ settings, current, updatedAt: getProfileAt() }).catch(err =>
+        console.warn('Could not save profile', err)
+      )
+    }, 1500)
+    return () => clearTimeout(id)
+  }, [settings, current])
+
+  // When this device signs in to an account for the first time, add what was
+  // saved here to the account, then load the account's mantra and progress.
+  const [adopting, setAdopting] = useState(false)
+  useEffect(() => {
+    if (!account || getAccountId() === account.id) return
+    let cancelled = false
+    ;(async () => {
+      setAdopting(true)
+      try {
+        rekeyLocalData()
+        setSessions(load('sessions', []))
+        setUserMantras(load('mantras', []))
+        setUserImages(load('images', []))
+        setSettings(s => ({ ...s, ...load('settings', {}) }))
+        setAccountId(account.id)
+        const remote = await pullProfile().catch(() => null)
+        if (cancelled) return
+        if (remote) applyRemoteProfile(remote)
+        profileReady.current = true
+        await sync()
+        if (!remote) {
+          const local = { settings: load('settings', {}), current: load('current', {}), updatedAt: Date.now() }
+          if (local.settings.onboarded !== false) await pushProfile(local).catch(() => {})
+        }
+      } finally {
+        if (!cancelled) setAdopting(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [account, sync, applyRemoteProfile, setSessions, setUserMantras, setUserImages, setSettings])
+
+  const signOut = useCallback(async () => {
+    try {
+      await flushPending()
+    } catch {
+      // whatever is not uploaded stays only on this device, which we are clearing; warn below
+    }
+    await authSignOut()
+    clearLocalData()
+    window.location.reload()
+  }, [])
 
   // ---- Counting -----------------------------------------------------------
   const currentRef = useRef(current)
@@ -227,6 +356,35 @@ function App() {
     setScreen('counter')
   }, [setCurrent])
 
+  const finishOnboarding = useCallback(
+    ({ tradition, mantraId, target }) => {
+      setSettings(s => ({ ...s, tradition, mantraId, target, onboarded: true }))
+      setScreen('counter')
+    },
+    [setSettings]
+  )
+
+  const addManualSession = useCallback(
+    ({ mantraId, count, target, endedAt, durationMs }) => {
+      const m = mantras.find(x => x.id === mantraId) || mantra
+      const session = {
+        id: newId(),
+        mantraId: m.id,
+        mantraName: m.name,
+        imageId: null,
+        target,
+        count,
+        durationMs,
+        mode: 'manual',
+        startedAt: endedAt - durationMs,
+        endedAt,
+      }
+      setSessions(list => [session, ...list].sort((a, b) => b.endedAt - a.endedAt))
+      pushChange({ type: 'session', data: session })
+    },
+    [mantras, mantra, setSessions, pushChange]
+  )
+
   // ---- Bell ---------------------------------------------------------------
   const bellUsed = cfg.mode === 'bell' || cfg.mode === 'both'
   const trainingSink = useRef(null)
@@ -286,11 +444,12 @@ function App() {
 
   const deleteImage = useCallback(
     id => {
+      const img = userImages.find(i => i.id === id)
       setUserImages(list => list.filter(i => i.id !== id))
       if (cfg.imageId === id) updateSettings({ imageId: null })
-      pushChange({ type: 'imageDelete', id })
+      pushChange({ type: 'imageDelete', id, path: img?.path })
     },
-    [setUserImages, cfg.imageId, updateSettings, pushChange]
+    [userImages, setUserImages, cfg.imageId, updateSettings, pushChange]
   )
 
   const deleteSession = useCallback(
@@ -311,6 +470,14 @@ function App() {
   )
 
   const common = { go, syncStatus }
+
+  if (cfg.onboarded === false) {
+    return (
+      <div className="app">
+        <Welcome mantras={mantras} account={account} adopting={adopting} onSaveMantra={saveMantra} onFinish={finishOnboarding} />
+      </div>
+    )
+  }
 
   return (
     <div className="app">
@@ -341,12 +508,21 @@ function App() {
           mantra={mantra}
           image={image}
           current={current}
+          account={account}
           onChange={updateSettings}
           onStart={startNewJaap}
         />
       )}
       {screen === 'history' && (
-        <History {...common} sessions={sessions} images={images} onDelete={deleteSession} />
+        <History
+          {...common}
+          sessions={sessions}
+          images={images}
+          mantras={mantras}
+          currentMantraId={mantra.id}
+          onDelete={deleteSession}
+          onAdd={addManualSession}
+        />
       )}
       {screen === 'mantras' && (
         <Mantras
@@ -369,6 +545,9 @@ function App() {
           bell={bell}
           sinkRef={trainingSink}
         />
+      )}
+      {screen === 'account' && (
+        <Account {...common} account={account} adopting={adopting} onSignOut={signOut} />
       )}
       {toast && (
         <div className="toast" role="status" key={toast.at}>

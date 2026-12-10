@@ -27,8 +27,9 @@ function isFull(s) {
   return s.target ? s.count >= s.target : s.count >= 108
 }
 
-export default function History({ go, syncStatus, sessions, images, onDelete }) {
+export default function History({ go, syncStatus, sessions, images, mantras, currentMantraId, onDelete, onAdd }) {
   const [openId, setOpenId] = useState(null)
+  const [adding, setAdding] = useState(false)
 
   const stats = useMemo(() => {
     const today = startOfDay(Date.now())
@@ -124,6 +125,22 @@ export default function History({ go, syncStatus, sessions, images, onDelete }) 
         <p className="muted small">All time: {stats.totalBeads.toLocaleString()} beads</p>
       </section>
 
+      {adding ? (
+        <AddPast
+          mantras={mantras}
+          defaultMantraId={currentMantraId}
+          onCancel={() => setAdding(false)}
+          onSave={entry => {
+            onAdd(entry)
+            setAdding(false)
+          }}
+        />
+      ) : (
+        <button className="dashed-btn" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={18} strokeWidth={2.5} /> Add a past jaap
+        </button>
+      )}
+
       {groups.length === 0 && (
         <div className="empty">
           <p>No malas yet.</p>
@@ -186,5 +203,76 @@ export default function History({ go, syncStatus, sessions, images, onDelete }) 
         </section>
       ))}
     </main>
+  )
+}
+
+function toLocalInput(ts) {
+  const d = new Date(ts - new Date(ts).getTimezoneOffset() * 60000)
+  return d.toISOString().slice(0, 16)
+}
+
+/** Add a jaap counted elsewhere (a physical mala, another app or an old device). */
+function AddPast({ mantras, defaultMantraId, onCancel, onSave }) {
+  const [mantraId, setMantraId] = useState(defaultMantraId)
+  const [count, setCount] = useState('108')
+  const [malas, setMalas] = useState('1')
+  const [when, setWhen] = useState(() => toLocalInput(Date.now()))
+  const [minutes, setMinutes] = useState('')
+  const [error, setError] = useState(null)
+
+  const submit = e => {
+    e.preventDefault()
+    const n = parseInt(count, 10)
+    const times = Math.max(1, Math.min(100, parseInt(malas, 10) || 1))
+    const endedAt = Date.parse(when)
+    if (!(n > 0)) return setError('Enter how many were counted.')
+    if (!Number.isFinite(endedAt) || endedAt > Date.now() + 60000) return setError('Choose a date and time in the past.')
+    const durationMs = (parseFloat(minutes) || 0) * 60000
+    for (let i = 0; i < times; i++) {
+      onSave({ mantraId, count: n, target: n, endedAt: endedAt - i * 1000, durationMs })
+    }
+  }
+
+  return (
+    <form className="card form" onSubmit={submit}>
+      <h2 className="card-title">Add a past jaap</h2>
+      <label className="field">
+        Mantra
+        <select value={mantraId} onChange={e => setMantraId(e.target.value)}>
+          {mantras.map(m => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid-2">
+        <label className="field">
+          Count
+          <input inputMode="numeric" value={count} onChange={e => setCount(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+        </label>
+        <label className="field">
+          How many times
+          <input inputMode="numeric" value={malas} onChange={e => setMalas(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+        </label>
+      </div>
+      <label className="field">
+        When
+          <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
+      </label>
+      <label className="field">
+        Minutes taken (optional)
+        <input inputMode="decimal" value={minutes} onChange={e => setMinutes(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))} />
+      </label>
+      {error && <p className="error-text">{error}</p>}
+      <div className="actions">
+        <button type="button" className="btn-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="btn-primary">
+          Add to history
+        </button>
+      </div>
+    </form>
   )
 }

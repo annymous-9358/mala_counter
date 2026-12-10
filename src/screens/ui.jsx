@@ -38,6 +38,13 @@ const PATHS = {
       <path d="M4 20h4L19 9l-4-4L4 16z" />
     </>
   ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  chevron: <path d="M9 6l6 6-6 6" />,
   mic: (
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />

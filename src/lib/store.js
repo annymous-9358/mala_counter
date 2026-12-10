@@ -32,6 +32,15 @@ export const BUILTIN_IMAGES = [
   { id: 'ghantakarna', url: '/ghantkarmahavir.jpg', name: 'Ghantakarna Mahavir', builtin: true },
 ]
 
+// Shown on first visit so each person sees the mantras of their own tradition first
+export const TRADITIONS = [
+  { id: 'hindu', label: 'Hindu', mantras: ['om', 'om-namah-shivaya', 'hare-krishna', 'gayatri', 'ram'] },
+  { id: 'jain', label: 'Jain', mantras: ['navkar', 'om'] },
+  { id: 'sikh', label: 'Sikh', mantras: ['waheguru'] },
+  { id: 'buddhist', label: 'Buddhist', mantras: ['om-mani', 'om'] },
+  { id: 'other', label: 'Other / my own', mantras: null }, // null = show all
+]
+
 export const DEFAULT_SETTINGS = {
   target: 108, // number, or null for free count
   repeat: true,
@@ -39,6 +48,8 @@ export const DEFAULT_SETTINGS = {
   imageId: null, // or an image id
   mode: 'tap', // tap | bell | both
   showMantra: true,
+  tradition: null,
+  onboarded: true, // false only for brand-new visitors (see App)
   bell: {
     template: null, // learned fingerprint of the user's bell
     strictness: 2, // 1 loose, 2 balanced, 3 strict
@@ -54,6 +65,71 @@ const KEYS = {
   settings: 'mala.settings',
   current: 'mala.current',
   pending: 'mala.pending',
+  accountId: 'mala.accountId', // account this device's data belongs to
+  profileAt: 'mala.profileAt', // when settings/progress last changed here
+}
+
+/** True when this browser has never used the app before. */
+export function isFirstVisit() {
+  try {
+    return !localStorage.getItem(KEYS.settings) && !localStorage.getItem(KEYS.current)
+  } catch {
+    return true
+  }
+}
+
+/** Remove everything this app stored on the device (used on sign-out). */
+export function clearLocalData() {
+  Object.values(KEYS).forEach(k => {
+    try {
+      localStorage.removeItem(k)
+    } catch {
+      // ignore
+    }
+  })
+}
+
+/**
+ * Give this device's mantras, images and history fresh ids and queue them for
+ * upload. Used when the device signs in to an account, so data saved before
+ * signing in (possibly already uploaded under a temporary anonymous account)
+ * is added to the real account without clashing with the old copies.
+ */
+export function rekeyLocalData() {
+  const mantraIds = new Map()
+  const imageIds = new Map()
+  const mantras = load('mantras', []).map(m => {
+    const id = newId()
+    mantraIds.set(m.id, id)
+    return { ...m, id }
+  })
+  const images = load('images', []).map(i => {
+    const id = newId()
+    imageIds.set(i.id, id)
+    return { ...i, id }
+  })
+  const sessions = load('sessions', []).map(s => ({
+    ...s,
+    id: newId(),
+    mantraId: mantraIds.get(s.mantraId) ?? s.mantraId,
+    imageId: imageIds.get(s.imageId) ?? s.imageId,
+  }))
+  const settings = load('settings', null)
+  if (settings) {
+    save('settings', {
+      ...settings,
+      mantraId: mantraIds.get(settings.mantraId) ?? settings.mantraId,
+      imageId: imageIds.get(settings.imageId) ?? settings.imageId,
+    })
+  }
+  save('mantras', mantras)
+  save('images', images)
+  save('sessions', sessions)
+  save('pending', [
+    ...mantras.map(m => ({ type: 'mantra', data: m })),
+    ...images.map(i => ({ type: 'image', id: i.id })),
+    ...sessions.map(s => ({ type: 'session', data: s })),
+  ])
 }
 
 export function load(key, fallback) {
@@ -201,7 +277,12 @@ async function runOp(op, userId) {
     case 'image': {
       const local = load('images', []).find(i => i.id === op.id)
       if (!local) return null // deleted before upload
-      if (!local.url.startsWith('data:')) return null // already remote
+      if (!local.url.startsWith('data:')) {
+        // Already stored online (e.g. moved from an earlier account): just record it
+        const { error } = await supabase.from('images').upsert({ id: local.id, path: local.path || '', url: local.url })
+        if (error) throw error
+        return null
+      }
       const path = `${userId}/${local.id}.jpg`
       const blob = await dataUrlToBlob(local.url)
       const up = await supabase.storage
@@ -211,10 +292,11 @@ async function runOp(op, userId) {
       const url = supabase.storage.from('mala-images').getPublicUrl(path).data.publicUrl
       const { error } = await supabase.from('images').upsert({ id: local.id, path, url })
       if (error) throw error
+      save('images', load('images', []).map(i => (i.id === local.id ? { ...i, path } : i)))
       return { imageUploaded: { id: local.id, remoteUrl: url } }
     }
     case 'imageDelete': {
-      const path = `${userId}/${op.id}.jpg`
+      const path = op.path || `${userId}/${op.id}.jpg`
       await supabase.storage.from('mala-images').remove([path])
       const { error } = await supabase.from('images').delete().eq('id', op.id)
       if (error) throw error
@@ -266,6 +348,53 @@ export async function pullRemote() {
   return {
     sessions: s.data.map(sessionFromRow),
     mantras: m.data.map(r => ({ id: r.id, name: r.name, text: r.text, goal: r.goal })),
-    images: i.data.map(r => ({ id: r.id, url: r.url })),
+    images: i.data.map(r => ({ id: r.id, url: r.url, path: r.path })),
   }
+}
+
+// ---- Profile: the chosen mantra, settings and the mala in progress ---------
+
+export async function pullProfile() {
+  if (!supabase) return null
+  const userId = await getUserId()
+  const { data, error } = await supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  return { settings: data.settings, current: data.current, updatedAt: Date.parse(data.updated_at) }
+}
+
+export async function pushProfile({ settings, current, updatedAt }) {
+  if (!supabase) return
+  const userId = await getUserId()
+  const { error } = await supabase.from('profiles').upsert({
+    user_id: userId,
+    settings,
+    current,
+    updated_at: new Date(updatedAt).toISOString(),
+  })
+  if (error) throw error
+}
+
+export function getAccountId() {
+  try {
+    return localStorage.getItem(KEYS.accountId)
+  } catch {
+    return null
+  }
+}
+
+export function setAccountId(id) {
+  try {
+    localStorage.setItem(KEYS.accountId, id)
+  } catch {
+    // ignore
+  }
+}
+
+export function getProfileAt() {
+  return Number(load('profileAt', 0)) || 0
+}
+
+export function setProfileAt(ts) {
+  save('profileAt', ts)
 }

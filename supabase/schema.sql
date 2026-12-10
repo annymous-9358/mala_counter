@@ -1,4 +1,4 @@
--- Mala Counter database schema
+-- Sumiran database schema (complete; includes supabase/migrations/002_accounts.sql)
 -- Run this once in your Supabase project: Dashboard → SQL Editor → New query → paste → Run.
 -- Also enable anonymous sign-ins: Dashboard → Authentication → Sign In / Providers → "Allow anonymous sign-ins".
 
@@ -38,7 +38,21 @@ create table if not exists public.images (
   created_at  timestamptz not null default now()
 );
 
+-- Each account's tradition, mantra, settings and the mala in progress
+create table if not exists public.profiles (
+  user_id     uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  settings    jsonb not null default '{}'::jsonb,
+  current     jsonb not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now()
+);
+
 -- Row level security: every user only sees and changes their own rows
+alter table public.profiles enable row level security;
+drop policy if exists "own profile" on public.profiles;
+create policy "own profile" on public.profiles
+  for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
 alter table public.sessions enable row level security;
 alter table public.mantras  enable row level security;
 alter table public.images   enable row level security;

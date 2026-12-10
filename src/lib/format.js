@@ -7,4 +7,4 @@ export function formatDuration(ms) {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
 }
 
-export const MODE_LABEL = { tap: 'Tap', bell: 'Bell', both: 'Tap + Bell' }
+export const MODE_LABEL = { tap: 'Tap', bell: 'Bell', both: 'Tap + Bell', manual: 'Added by hand' }

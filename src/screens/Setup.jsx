@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { syncEnabled } from '../lib/store'
 import { Header, Icon, SyncBadge } from './ui'
 
 const PRESETS = [
@@ -16,7 +17,7 @@ const MODES = [
   { id: 'both', label: 'Tap + Bell', sub: 'Either one adds a bead' },
 ]
 
-export default function Setup({ go, syncStatus, settings, mantra, image, current, onChange, onStart }) {
+export default function Setup({ go, syncStatus, settings, mantra, image, current, account, onChange, onStart }) {
   const isPreset = PRESETS.some(p => p.value === settings.target)
   const [custom, setCustom] = useState(isPreset ? '' : String(settings.target ?? ''))
   const [customOpen, setCustomOpen] = useState(!isPreset)
@@ -44,6 +45,21 @@ export default function Setup({ go, syncStatus, settings, mantra, image, current
   return (
     <main className="screen">
       <Header title="New jaap" onBack={() => go('counter')} right={<SyncBadge status={syncStatus} />} />
+
+      {syncEnabled && (
+        <button className="account-row" onClick={() => go('account')}>
+          <span className="account-avatar" aria-hidden="true">
+            {account ? account.email.charAt(0).toUpperCase() : <Icon name="user" size={18} />}
+          </span>
+          <span className="radio-body">
+            <span className="radio-label">{account ? account.email : 'Sign in'}</span>
+            <span className="radio-sub">
+              {account ? 'Your count and history are saved to your account' : 'Keep your count and history on every phone'}
+            </span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </button>
+      )}
 
       <section className="section">
         <h2 className="section-title">How many</h2>
