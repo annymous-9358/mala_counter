@@ -42,6 +42,29 @@ name `CLOUDFLARE_API_TOKEN`, value a Cloudflare API token with the permission
 The Supabase settings are in `.env.production`, so no other variables are needed. `public/_headers` sets
 caching. Netlify still works too (`netlify.toml`).
 
+## Android app
+
+`android/` is a [Capacitor](https://capacitorjs.com) project that wraps the same web app (app id
+`app.sumiran.counter`). The deploy workflow builds a release APK on every push to `main` and publishes it
+at **/Sumiran.apk** on the website (Android visitors see a *Get the Android app* link), and as a build
+artifact on the workflow run.
+
+Signing: add the repository secrets `ANDROID_KEYSTORE_BASE64` (the keystore file, base64) and
+`ANDROID_KEYSTORE_PASSWORD`. Every release must be signed with the same key, or phones cannot install
+updates over the old app — keep a backup of the keystore. Without these secrets the APK is signed with a
+temporary debug key (fine for testing only).
+
+Local build (needs Node 24, JDK 21 and the Android SDK):
+
+```bash
+npm run build && npx cap sync android && cd android && ./gradlew assembleRelease
+```
+
+Icons and splash screens are generated from `assets/` with `npx @capacitor/assets generate --android`.
+
+An iPhone app needs a Mac and an Apple Developer account; until then iPhone users can use
+*Share → Add to Home Screen* on the website, which installs it like an app.
+
 ## Connecting Supabase
 
 1. Create a project at https://supabase.com (free tier is fine).
