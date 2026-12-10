@@ -1,14 +1,32 @@
 import { supabase, getUserId } from './supabase'
 
+// Common mantras from several traditions. Each has the original script and a
+// romanised line so anyone can read it. Users can add their own as well.
 export const BUILTIN_MANTRAS = [
+  { id: 'om', name: 'Om', text: 'ॐ\nOm', goal: 108 },
   {
     id: 'navkar',
-    name: 'Navkar Mantra',
+    name: 'Navkar Mantra (Jain)',
     text: 'णमो अरिहंताणं\nणमो सिद्धाणं\nणमो आयरियाणं\nणमो उवज्झायाणं\nणमो लोए सव्व साहूणं',
     goal: 108,
-    builtin: true,
   },
-]
+  { id: 'om-namah-shivaya', name: 'Om Namah Shivaya', text: 'ॐ नमः शिवाय\nOm Namah Shivaya', goal: 108 },
+  {
+    id: 'hare-krishna',
+    name: 'Hare Krishna Maha Mantra',
+    text: 'हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे\nहरे राम हरे राम राम राम हरे हरे\nHare Krishna Hare Krishna Krishna Krishna Hare Hare\nHare Rama Hare Rama Rama Rama Hare Hare',
+    goal: 108,
+  },
+  {
+    id: 'gayatri',
+    name: 'Gayatri Mantra',
+    text: 'ॐ भूर्भुवः स्वः\nतत्सवितुर्वरेण्यं\nभर्गो देवस्य धीमहि\nधियो यो नः प्रचोदयात्',
+    goal: 108,
+  },
+  { id: 'ram', name: 'Shri Ram Jai Ram', text: 'श्री राम जय राम जय जय राम\nShri Ram Jai Ram Jai Jai Ram', goal: 108 },
+  { id: 'om-mani', name: 'Om Mani Padme Hum (Buddhist)', text: 'ॐ मणि पद्मे हूँ\nOm Mani Padme Hum', goal: 108 },
+  { id: 'waheguru', name: 'Waheguru (Sikh)', text: 'ਵਾਹਿਗੁਰੂ\nWaheguru', goal: null },
+].map(m => ({ ...m, builtin: true }))
 
 export const BUILTIN_IMAGES = [
   { id: 'ghantakarna', url: '/ghantkarmahavir.jpg', name: 'Ghantakarna Mahavir', builtin: true },
@@ -17,8 +35,8 @@ export const BUILTIN_IMAGES = [
 export const DEFAULT_SETTINGS = {
   target: 108, // number, or null for free count
   repeat: true,
-  mantraId: 'navkar',
-  imageId: 'ghantakarna', // or null for no image
+  mantraId: 'om',
+  imageId: null, // or an image id
   mode: 'tap', // tap | bell | both
   showMantra: true,
   bell: {
@@ -66,7 +84,7 @@ export function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2)
 }
 
-/** Carry over the count from the old single-screen version, once. */
+/** Carry over the count from the first version of the app (stored under its old keys), once. */
 export function migrateLegacy() {
   try {
     if (localStorage.getItem(KEYS.current)) return
