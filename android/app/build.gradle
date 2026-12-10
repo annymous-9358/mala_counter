@@ -14,7 +14,7 @@ android {
         applicationId "app.sumiran.counter"
         minSdkVersion rootProject.ext.minSdkVersion
         // CI sets these so every build can be installed over the previous one
-        versionCode (System.getenv("APP_VERSION_CODE") ?: "1").toInteger()
+        versionCode Integer.parseInt(System.getenv("APP_VERSION_CODE") ?: "1")
         versionName System.getenv("APP_VERSION_NAME") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
