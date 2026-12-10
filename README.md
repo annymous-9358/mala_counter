@@ -31,16 +31,16 @@ npm run dev
 
 ## Deploying on Cloudflare Pages
 
-The Supabase settings are in `.env.production`, so no environment variables need to be entered anywhere.
+The live site is the Cloudflare Pages project **sumiran** (https://sumiran-bqx.pages.dev).
+`.github/workflows/deploy-cloudflare.yml` builds and uploads it on every push to `main`
+(it can also be run by hand from the GitHub **Actions** tab).
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Pick the GitHub repository `mala_counter`, production branch `main`.
-3. Build settings: framework preset **React (Vite)** (or **None**), build command `npm run build`,
-   build output directory `dist`.
-4. **Save and Deploy**. Every push to `main` deploys again automatically.
+It needs one repository secret: **Settings → Secrets and variables → Actions → New repository secret**,
+name `CLOUDFLARE_API_TOKEN`, value a Cloudflare API token with the permission
+*Account → Cloudflare Pages → Edit*.
 
-`public/_headers` sets caching for Cloudflare. The app is a single page, so no redirect rules are needed.
-Netlify still works too (`netlify.toml`).
+The Supabase settings are in `.env.production`, so no other variables are needed. `public/_headers` sets
+caching. Netlify still works too (`netlify.toml`).
 
 ## Connecting Supabase
 
@@ -58,7 +58,7 @@ Netlify still works too (`netlify.toml`).
 1. **SQL Editor**: run `supabase/migrations/002_accounts.sql` (adds the `profiles` table). New projects get
    it from `schema.sql` already.
 2. **Authentication → URL Configuration**: set **Site URL** to the live site (e.g.
-   `https://sumiran.pages.dev`) and add every address the app runs on (Cloudflare, Netlify,
+   `https://sumiran-bqx.pages.dev`) and add every address the app runs on (Cloudflare, Netlify,
    `http://localhost:5173`) to **Redirect URLs**.
 3. **Authentication → Emails → Templates**: in both **Magic Link** and **Confirm signup**, add the code so
    people can type it in the app, for example:
