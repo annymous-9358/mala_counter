@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isNativeApp } from '../lib/platform'
 import { authErrorMessage, googleEnabled, sendLoginCode, signInWithGoogle, verifyLoginCode } from '../lib/supabase'
 
 /** Sign in with an emailed code (or the link in the same email). */
@@ -60,10 +61,14 @@ export default function AuthForm({ onSignedIn, submitLabel = 'Send code' }) {
     return (
       <form className="auth-form" onSubmit={verify}>
         <p className="muted small">
-          We sent a code to <strong className="text">{email}</strong>. Enter it below, or tap the link in the email.
+          We sent an email to <strong className="text">{email}</strong>.{' '}
+          {isNativeApp
+            ? 'Enter the code from the email below.'
+            : 'Tap the sign-in link in it — you will be signed in on this website. If the email shows a code, you can enter it here instead.'}
         </p>
+        <p className="muted small">Not there? Check your spam folder.</p>
         <label className="field">
-          Code
+          Code from the email
           <input
             className="code-input"
             inputMode="numeric"
@@ -113,7 +118,7 @@ export default function AuthForm({ onSignedIn, submitLabel = 'Send code' }) {
           Continue with Google
         </button>
       )}
-      <p className="muted small center">No password needed. We email you a 6-digit code.</p>
+      <p className="muted small center">No password needed. We email you a sign-in link{isNativeApp ? ' and code' : ''}.</p>
     </form>
   )
 }
