@@ -1412,3 +1412,48 @@
     opacity: 0;
   }
 }
+
+/* ---- Mala beads animation ---- */
+.mb-rot {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mb-snap {
+  transition: none;
+}
+
+.mb-thread {
+  fill: none;
+  stroke: #5a4232;
+  stroke-width: 1.2;
+  opacity: 0.6;
+}
+
+.mb-bead {
+  transition: r 0.25s ease;
+}
+
+.mb-current {
+  filter: drop-shadow(0 0 4px rgba(242, 169, 59, 0.85));
+}
+
+.ring-count {
+  animation: count-pop 0.22s ease-out;
+}
+
+@keyframes count-pop {
+  from {
+    transform: scale(1.12);
+    opacity: 0.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-rot,
+  .mb-bead {
+    transition: none;
+  }
+  .ring-count {
+    animation: none;
+  }
+}

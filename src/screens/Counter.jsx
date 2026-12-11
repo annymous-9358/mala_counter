@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import { confirmDialog } from '../lib/confirm'
 import { elapsedOf } from '../lib/store'
 import { Icon } from './ui'
+import MalaBeads from './MalaBeads'
 import { formatDuration } from '../lib/format'
 
-const RING_R = 130
-const RING_C = 2 * Math.PI * RING_R
 
 function isToday(ts) {
   const d = new Date(ts)
@@ -57,7 +56,6 @@ export default function Counter({
 
   const target = settings.target
   const count = current.count
-  const progress = target ? Math.min(1, count / target) : (count % 108) / 108
   const elapsed = elapsedOf(current.timer, running ? now : Date.now())
   const todaySessions = sessions.filter(s => isToday(s.endedAt))
   const todayCount = todaySessions.reduce((n, s) => n + s.count, 0) + count
@@ -135,21 +133,11 @@ export default function Counter({
         aria-label={tapEnabled ? `Count one bead. ${count} of ${target ?? 'no limit'}` : `${count} counted`}
         aria-disabled={!tapEnabled}
       >
-        <svg viewBox="0 0 300 300" aria-hidden="true" className="ring-svg">
-          <circle cx="150" cy="150" r="140" className="ring-bg" />
-          <circle cx="150" cy="150" r={RING_R} className="ring-track" />
-          <circle
-            cx="150"
-            cy="150"
-            r={RING_R}
-            className="ring-fill"
-            strokeDasharray={RING_C}
-            strokeDashoffset={RING_C * (1 - progress)}
-            transform="rotate(-90 150 150)"
-          />
-        </svg>
+        <MalaBeads count={count} target={target} />
         <span className="ring-content">
-          <span className="ring-count">{count}</span>
+          <span className="ring-count" key={count}>
+            {count}
+          </span>
           <span className="ring-target">{target ? `of ${target}` : 'no limit'}</span>
           <span className="ring-hint">
             {tapEnabled ? 'Tap anywhere on the ring' : 'Counting with your bell'}
