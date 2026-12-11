@@ -6,7 +6,7 @@ A mobile-first mala and jaap counter for every tradition. It can be installed to
 - **Any count** – 108, 54, 27, 1008, a custom number, or no limit. Optionally repeats malas automatically.
 - **Tap or bell (danka) counting** – teach the app your own bell (3 rings) and it counts only sounds that
   match it; claps, voices and other bells are ignored. Strictness, loudness and minimum gap are adjustable.
-- **Mantras** – Om, Navkar, Om Namah Shivaya, Hare Krishna, Gayatri, Shri Ram, Om Mani Padme Hum and
+- **Mantras** – Om, Navkar (Shwetambar, 9 lines), Namokar (Digambar), Om Namah Shivaya, Hare Krishna, Gayatri, Shri Ram, Om Mani Padme Hum and
   Waheguru built in; add, edit and delete your own. The mantra shows while you count.
 - **Images** – choose the built-in image, upload your own photos, or show none.
 - **History** – every completed or saved mala with time, duration, mantra and counting mode, plus a

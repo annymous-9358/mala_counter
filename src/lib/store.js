@@ -5,8 +5,14 @@ import { supabase, getUserId } from './supabase'
 export const BUILTIN_MANTRAS = [
   { id: 'om', name: 'Om', text: 'ॐ\nOm', goal: 108 },
   {
+    id: 'navkar-shwetambar',
+    name: 'Navkar Mantra (Shwetambar)',
+    text: 'नमो अरिहंताणं\nनमो सिद्धाणं\nनमो आयरियाणं\nनमो उवज्झायाणं\nनमो लोए सव्वसाहूणं\nएसो पंच नमुक्कारो\nसव्वपावप्पणासणो\nमंगलाणं च सव्वेसिं\nपढमं हवइ मंगलं',
+    goal: 108,
+  },
+  {
     id: 'navkar',
-    name: 'Navkar Mantra (Jain)',
+    name: 'Namokar Mantra (Digambar)',
     text: 'णमो अरिहंताणं\nणमो सिद्धाणं\nणमो आयरियाणं\nणमो उवज्झायाणं\nणमो लोए सव्व साहूणं',
     goal: 108,
   },
@@ -35,7 +41,8 @@ export const BUILTIN_IMAGES = [
 // Shown on first visit so each person sees the mantras of their own tradition first
 export const TRADITIONS = [
   { id: 'hindu', label: 'Hindu', mantras: ['om', 'om-namah-shivaya', 'hare-krishna', 'gayatri', 'ram'] },
-  { id: 'jain', label: 'Jain', mantras: ['navkar', 'om'] },
+  { id: 'jain-shwetambar', label: 'Jain — Shwetambar', mantras: ['navkar-shwetambar', 'navkar', 'om'] },
+  { id: 'jain-digambar', label: 'Jain — Digambar', mantras: ['navkar', 'navkar-shwetambar', 'om'] },
   { id: 'sikh', label: 'Sikh', mantras: ['waheguru'] },
   { id: 'buddhist', label: 'Buddhist', mantras: ['om-mani', 'om'] },
   { id: 'other', label: 'Other / my own', mantras: null }, // null = show all

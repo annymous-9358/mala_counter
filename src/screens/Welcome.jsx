@@ -45,7 +45,7 @@ export default function Welcome({ mantras, account, adopting, onSaveMantra, onFi
   if (adopting) {
     return (
       <main className="screen welcome center-screen">
-        <img src="/icon.svg" alt="" className="welcome-icon" />
+        <img src="/logo.svg" alt="" className="welcome-icon" />
         <p className="lead">Loading your account…</p>
       </main>
     )
@@ -55,7 +55,7 @@ export default function Welcome({ mantras, account, adopting, onSaveMantra, onFi
     return (
       <main className="screen welcome">
         <div className="welcome-hero">
-          <img src="/icon.svg" alt="" className="welcome-icon" />
+          <img src="/logo.svg" alt="" className="welcome-icon" />
           <h1 className="welcome-title">Sumiran</h1>
           <p className="lead">Count your jaap with a tap or your bell — any mantra, any number. Your history is kept for you.</p>
         </div>

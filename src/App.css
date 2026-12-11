@@ -1237,9 +1237,8 @@
 }
 
 .welcome-icon {
-  width: 112px;
-  height: 112px;
-  border-radius: 28px;
+  width: 96px;
+  height: auto;
 }
 
 .welcome-title {
