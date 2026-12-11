@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { confirmDialog } from '../lib/confirm'
 import { Header, Icon, SyncBadge } from './ui'
 import { MODE_LABEL, formatDuration } from '../lib/format'
 
@@ -189,8 +190,14 @@ export default function History({ go, syncStatus, sessions, images, mantras, cur
                     </span>
                     <button
                       className="danger-btn"
-                      onClick={() => {
-                        if (window.confirm('Delete this entry from history?')) onDelete(s.id)
+                      onClick={async () => {
+                        const ok = await confirmDialog({
+                          title: 'Delete from history?',
+                          message: `${s.mantraName || 'Jaap'} · ${s.target ? `${s.count} / ${s.target}` : s.count}`,
+                          confirmLabel: 'Delete',
+                          danger: true,
+                        })
+                        if (ok) onDelete(s.id)
                       }}
                     >
                       <Icon name="trash" size={16} /> Delete

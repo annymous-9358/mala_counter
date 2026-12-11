@@ -35,6 +35,7 @@ import Mantras from './screens/Mantras'
 import BellTraining from './screens/BellTraining'
 import Welcome from './screens/Welcome'
 import Account from './screens/Account'
+import ConfirmHost from './screens/ConfirmHost'
 
 const FIRST_VISIT = isFirstVisit()
 migrateLegacy()
@@ -88,9 +89,26 @@ function App() {
     [myBuiltinIds, userMantras]
   )
   const libraryMantras = useMemo(() => BUILTIN_MANTRAS.filter(m => !myBuiltinIds.includes(m.id)), [myBuiltinIds])
-  const image = cfg.imageId ? images.find(i => i.id === cfg.imageId) || null : null
-
   const updateSettings = useCallback(patch => setSettings(s => ({ ...s, ...patch })), [setSettings])
+  // Each mantra has its own image. Older settings had one image for everything:
+  // that becomes the image of the mantra that was selected then.
+  const mantraImages = useMemo(
+    () => cfg.mantraImages ?? (cfg.imageId ? { [cfg.mantraId]: cfg.imageId } : {}),
+    [cfg.mantraImages, cfg.imageId, cfg.mantraId]
+  )
+  const imageOf = useCallback(id => images.find(i => i.id === mantraImages[id]) || null, [images, mantraImages])
+  const image = imageOf(mantra.id)
+  useEffect(() => {
+    // one-time conversion of the old single image into a per-mantra image
+    if (cfg.mantraImages === undefined && cfg.imageId) {
+      updateSettings({ mantraImages: { [cfg.mantraId]: cfg.imageId }, imageId: null })
+    }
+  }, [cfg.mantraImages, cfg.imageId, cfg.mantraId, updateSettings])
+  const setMantraImage = useCallback(
+    imageId => updateSettings({ mantraImages: { ...mantraImages, [mantra.id]: imageId }, imageId: null }),
+    [mantraImages, mantra.id, updateSettings]
+  )
+
   const updateBell = useCallback(
     patch => setSettings(s => ({ ...s, bell: { ...DEFAULT_SETTINGS.bell, ...s.bell, ...patch } })),
     [setSettings]
@@ -453,21 +471,22 @@ function App() {
       const ok = save('images', [...userImages, img])
       if (!ok) throw new Error('Not enough space on this device for another image. Delete one first.')
       setUserImages(list => [...list, img])
-      updateSettings({ imageId: img.id })
+      setMantraImage(img.id)
       pushChange({ type: 'image', id: img.id })
       return img
     },
-    [userImages, setUserImages, updateSettings, pushChange]
+    [userImages, setUserImages, setMantraImage, pushChange]
   )
 
   const deleteImage = useCallback(
     id => {
       const img = userImages.find(i => i.id === id)
       setUserImages(list => list.filter(i => i.id !== id))
-      if (cfg.imageId === id) updateSettings({ imageId: null })
+      const cleaned = Object.fromEntries(Object.entries(mantraImages).filter(([, v]) => v !== id))
+      updateSettings({ mantraImages: cleaned, imageId: null })
       pushChange({ type: 'imageDelete', id, path: img?.path })
     },
-    [userImages, setUserImages, cfg.imageId, updateSettings, pushChange]
+    [userImages, setUserImages, mantraImages, updateSettings, pushChange]
   )
 
   const deleteSession = useCallback(
@@ -567,6 +586,9 @@ function App() {
           onAddToList={id => updateSettings({ myMantras: [...myBuiltinIds.filter(x => x !== id), id] })}
           onRemoveFromList={id => updateSettings({ myMantras: myBuiltinIds.filter(x => x !== id) })}
           images={images}
+          currentImageId={image?.id ?? null}
+          onPickImage={setMantraImage}
+          imageOf={imageOf}
           onChange={updateSettings}
           onSaveMantra={saveMantra}
           onDeleteMantra={deleteMantra}
@@ -586,6 +608,7 @@ function App() {
       {screen === 'account' && (
         <Account {...common} account={account} adopting={adopting} onSignOut={signOut} />
       )}
+      <ConfirmHost />
       {toast && (
         <div className="toast" role="status" key={toast.at}>
           {toast.text}

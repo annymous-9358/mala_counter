@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { confirmDialog } from '../lib/confirm'
 import { Header, Icon, SyncBadge } from './ui'
 
 const EMPTY_FORM = { id: null, name: '', text: '', goal: '108' }
@@ -10,6 +11,9 @@ export default function Mantras({
   mantras,
   library,
   images,
+  currentImageId,
+  onPickImage,
+  imageOf,
   onChange,
   onAddToList,
   onRemoveFromList,
@@ -77,17 +81,17 @@ export default function Mantras({
       </section>
 
       <section className="section">
-        <h2 className="section-title">Image</h2>
+        <h2 className="section-title">Image for {selected.name}</h2>
         <div className="grid-4">
           {images.map(img => {
-            const on = settings.imageId === img.id
+            const on = currentImageId === img.id
             return (
               <div className="thumb-wrap" key={img.id}>
                 <button
                   className={`thumb ${on ? 'on' : ''}`}
                   aria-pressed={on}
                   aria-label={img.name || 'Your image'}
-                  onClick={() => onChange({ imageId: img.id })}
+                  onClick={() => onPickImage(img.id)}
                 >
                   <img src={img.url} alt="" />
                 </button>
@@ -95,8 +99,14 @@ export default function Mantras({
                   <button
                     className="thumb-del"
                     aria-label="Delete image"
-                    onClick={() => {
-                      if (window.confirm('Delete this image?')) onDeleteImage(img.id)
+                    onClick={async () => {
+                      const ok = await confirmDialog({
+                        title: 'Delete this image?',
+                        message: 'It will be removed from every mantra that uses it.',
+                        confirmLabel: 'Delete',
+                        danger: true,
+                      })
+                      if (ok) onDeleteImage(img.id)
                     }}
                   >
                     <Icon name="trash" size={14} />
@@ -110,9 +120,9 @@ export default function Mantras({
             {busy ? 'Adding…' : 'Add photo'}
           </button>
           <button
-            className={`thumb none ${settings.imageId === null ? 'on' : ''}`}
-            aria-pressed={settings.imageId === null}
-            onClick={() => onChange({ imageId: null })}
+            className={`thumb none ${currentImageId === null ? 'on' : ''}`}
+            aria-pressed={currentImageId === null}
+            onClick={() => onPickImage(null)}
           >
             No image
           </button>
@@ -129,6 +139,7 @@ export default function Mantras({
             <div className={`mantra-row ${on ? 'on' : ''}`} key={m.id}>
               <button className="mantra-row-main" aria-pressed={on} onClick={() => pickMantra(m)}>
                 <span className="radio-dot" aria-hidden="true"></span>
+                {imageOf(m.id) && <img src={imageOf(m.id).url} alt="" className="row-thumb" />}
                 <span className="radio-body">
                   <span className="radio-label">{m.name}</span>
                   <span className="mantra-line">{m.text.split('\n')[0] || 'No text'}</span>
@@ -140,8 +151,13 @@ export default function Mantras({
                   <button
                     className="icon-btn sm"
                     aria-label={`Remove ${m.name} from your mantras`}
-                    onClick={() => {
-                      if (!window.confirm(`Remove "${m.name}" from your mantras? You can add it again from the library.`)) return
+                    onClick={async () => {
+                      const ok = await confirmDialog({
+                        title: `Remove ${m.name}?`,
+                        message: 'It is removed from your list only. You can add it again from the library.',
+                        confirmLabel: 'Remove',
+                      })
+                      if (!ok) return
                       if (on) pickMantra(mantras.find(x => x.id !== m.id))
                       onRemoveFromList(m.id)
                     }}
@@ -162,8 +178,14 @@ export default function Mantras({
                   <button
                     className="icon-btn sm"
                     aria-label={`Delete ${m.name}`}
-                    onClick={() => {
-                      if (!window.confirm(`Delete "${m.name}"?`)) return
+                    onClick={async () => {
+                      const ok = await confirmDialog({
+                        title: `Delete ${m.name}?`,
+                        message: 'Your history keeps the malas you counted with it.',
+                        confirmLabel: 'Delete',
+                        danger: true,
+                      })
+                      if (!ok) return
                       if (on && mantras.length > 1) pickMantra(mantras.find(x => x.id !== m.id))
                       onDeleteMantra(m.id)
                     }}

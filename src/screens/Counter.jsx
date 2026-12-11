@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { confirmDialog } from '../lib/confirm'
 import { elapsedOf } from '../lib/store'
 import { Icon } from './ui'
 import { formatDuration } from '../lib/format'
@@ -93,7 +94,16 @@ export default function Counter({
 
       {settings.showMantra && (
         <section className="mantra-card">
-          {image && <img src={image.url} alt={image.name || 'Chosen image'} className="mantra-img" />}
+          {image ? (
+            <button className="mantra-img-btn" onClick={() => go('mantras')} aria-label="Change image">
+              <img src={image.url} alt={image.name || 'Image for this mantra'} className="mantra-img" />
+            </button>
+          ) : (
+            <button className="mantra-img add-img" onClick={() => go('mantras')}>
+              <Icon name="plus" size={20} strokeWidth={2.5} />
+              <span>Add image</span>
+            </button>
+          )}
           <div className="mantra-body">
             {lines.length > 0 && (
               <p className="mantra-text">
@@ -224,8 +234,15 @@ export default function Counter({
         </button>
         <button
           className="btn-ghost"
-          onClick={() => {
-            if (count === 0 || window.confirm('Reset this mala without saving?')) onReset()
+          onClick={async () => {
+            if (count === 0) return onReset()
+            const ok = await confirmDialog({
+              title: 'Reset this mala?',
+              message: `${count} counted so far will not be saved. Use Save to keep them in your history.`,
+              confirmLabel: 'Reset',
+              danger: true,
+            })
+            if (ok) onReset()
           }}
         >
           Reset

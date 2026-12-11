@@ -1,4 +1,5 @@
 import { syncEnabled } from '../lib/store'
+import { confirmDialog } from '../lib/confirm'
 import AuthForm from './AuthForm'
 import { Header, Icon, SyncBadge } from './ui'
 
@@ -22,8 +23,13 @@ export default function Account({ go, syncStatus, account, adopting, onSignOut }
           </section>
           <button
             className="btn-ghost wide"
-            onClick={() => {
-              if (window.confirm('Sign out? Your data stays in your account and is removed from this phone.')) onSignOut()
+            onClick={async () => {
+              const ok = await confirmDialog({
+                title: 'Sign out?',
+                message: 'Your mantras, count and history stay safe in your account and are removed from this phone.',
+                confirmLabel: 'Sign out',
+              })
+              if (ok) onSignOut()
             }}
           >
             Sign out

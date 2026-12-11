@@ -1328,3 +1328,87 @@
   font-weight: 800;
   flex-shrink: 0;
 }
+
+.mantra-img-btn {
+  border: none;
+  padding: 0;
+  background: none;
+  border-radius: 14px;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.mantra-img.add-img {
+  border: 2px dashed var(--line-2);
+  background: transparent;
+  color: var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.row-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* ---- Confirm dialog ---- */
+.confirm-overlay {
+  z-index: 30;
+  animation: fade-in 0.15s ease;
+}
+
+.confirm-dialog {
+  align-items: stretch;
+  text-align: left;
+  gap: 8px;
+  padding: 24px 20px 20px;
+  animation: pop-in 0.18s ease;
+}
+
+.confirm-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.confirm-message {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  margin-top: 12px;
+}
+
+.btn-danger {
+  flex: 1;
+  min-height: 52px;
+  border-radius: 16px;
+  border: none;
+  background: var(--danger);
+  color: #2a0c08;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}
