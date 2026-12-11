@@ -8,14 +8,18 @@ export default function Mantras({
   syncStatus,
   settings,
   mantras,
+  library,
   images,
   onChange,
+  onAddToList,
+  onRemoveFromList,
   onSaveMantra,
   onDeleteMantra,
   onAddImage,
   onDeleteImage,
 }) {
   const [form, setForm] = useState(null)
+  const [adding, setAdding] = useState(null) // null | 'choose' | 'library'
   const [imgError, setImgError] = useState(null)
   const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
@@ -118,7 +122,7 @@ export default function Mantras({
       </section>
 
       <section className="section">
-        <h2 className="section-title">Mantras</h2>
+        <h2 className="section-title">Your mantras</h2>
         {mantras.map(m => {
           const on = m.id === selected.id
           return (
@@ -131,6 +135,21 @@ export default function Mantras({
                 </span>
                 <span className="muted small">{m.goal ?? '∞'}</span>
               </button>
+              {m.builtin && mantras.length > 1 && (
+                <div className="mantra-row-tools">
+                  <button
+                    className="icon-btn sm"
+                    aria-label={`Remove ${m.name} from your mantras`}
+                    onClick={() => {
+                      if (!window.confirm(`Remove "${m.name}" from your mantras? You can add it again from the library.`)) return
+                      if (on) pickMantra(mantras.find(x => x.id !== m.id))
+                      onRemoveFromList(m.id)
+                    }}
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                </div>
+              )}
               {!m.builtin && (
                 <div className="mantra-row-tools">
                   <button
@@ -144,7 +163,9 @@ export default function Mantras({
                     className="icon-btn sm"
                     aria-label={`Delete ${m.name}`}
                     onClick={() => {
-                      if (window.confirm(`Delete "${m.name}"?`)) onDeleteMantra(m.id)
+                      if (!window.confirm(`Delete "${m.name}"?`)) return
+                      if (on && mantras.length > 1) pickMantra(mantras.find(x => x.id !== m.id))
+                      onDeleteMantra(m.id)
                     }}
                   >
                     <Icon name="trash" size={16} />
@@ -195,9 +216,57 @@ export default function Mantras({
               </button>
             </div>
           </form>
+        ) : adding === 'library' ? (
+          <div className="card">
+            <div className="section-head">
+              <h3 className="card-title">Mantra library</h3>
+              <button className="icon-btn sm" aria-label="Close library" onClick={() => setAdding(null)}>
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+            {library.length === 0 && <p className="muted small">All library mantras are already in your list.</p>}
+            {library.map(m => (
+              <button
+                key={m.id}
+                className="library-row"
+                onClick={() => {
+                  onAddToList(m.id)
+                  pickMantra(m)
+                  setAdding(null)
+                }}
+              >
+                <span className="radio-body">
+                  <span className="radio-label">{m.name}</span>
+                  <span className="mantra-line">{m.text.split('\n')[0]}</span>
+                </span>
+                <span className="library-add">
+                  <Icon name="plus" size={16} strokeWidth={2.5} /> Add
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : adding === 'choose' ? (
+          <div className="grid-2">
+            <button className="choice tall" onClick={() => setAdding('library')}>
+              <Icon name="book" size={22} />
+              <span className="choice-big small-big">From library</span>
+              <span className="choice-sub">Navkar, Om, Gayatri…</span>
+            </button>
+            <button
+              className="choice tall"
+              onClick={() => {
+                setAdding(null)
+                setForm(EMPTY_FORM)
+              }}
+            >
+              <Icon name="edit" size={22} />
+              <span className="choice-big small-big">Write your own</span>
+              <span className="choice-sub">Any mantra or name</span>
+            </button>
+          </div>
         ) : (
-          <button className="dashed-btn" onClick={() => setForm(EMPTY_FORM)}>
-            <Icon name="plus" size={18} strokeWidth={2.5} /> Add your own mantra
+          <button className="dashed-btn" onClick={() => setAdding('choose')}>
+            <Icon name="plus" size={18} strokeWidth={2.5} /> Add mantra
           </button>
         )}
       </section>

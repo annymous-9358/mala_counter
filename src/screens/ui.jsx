@@ -45,6 +45,13 @@ const PATHS = {
     </>
   ),
   chevron: <path d="M9 6l6 6-6 6" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  book: (
+    <>
+      <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" />
+      <path d="M4 21V5" />
+    </>
+  ),
   download: (
     <>
       <path d="M12 4v11" />

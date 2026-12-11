@@ -1290,3 +1290,41 @@
   text-decoration: none;
   color: var(--text);
 }
+
+.choice.tall {
+  min-height: 112px;
+  gap: 6px;
+  padding: 12px 8px;
+  color: var(--text);
+}
+
+.choice.tall svg {
+  color: var(--accent);
+}
+
+.small-big {
+  font-size: 15px;
+}
+
+.library-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-top: 1px solid var(--surface-2);
+  background: none;
+  padding: 12px 0;
+  min-height: 56px;
+}
+
+.library-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}

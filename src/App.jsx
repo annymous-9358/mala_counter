@@ -73,6 +73,21 @@ function App() {
   const mantras = useMemo(() => [...BUILTIN_MANTRAS, ...userMantras], [userMantras])
   const images = useMemo(() => [...BUILTIN_IMAGES, ...userImages], [userImages])
   const mantra = mantras.find(m => m.id === cfg.mantraId) || mantras[0]
+  // Each person sees only the mantras they chose (built-in ones they added,
+  // plus their own). Older settings without a list start with the current one.
+  const myBuiltinIds = useMemo(() => {
+    const ids = Array.isArray(cfg.myMantras) ? cfg.myMantras : []
+    const current = BUILTIN_MANTRAS.some(m => m.id === cfg.mantraId) ? [cfg.mantraId] : []
+    return [...new Set([...ids, ...current])]
+  }, [cfg.myMantras, cfg.mantraId])
+  const myMantras = useMemo(
+    () => [
+      ...myBuiltinIds.map(id => BUILTIN_MANTRAS.find(m => m.id === id)).filter(Boolean),
+      ...userMantras,
+    ],
+    [myBuiltinIds, userMantras]
+  )
+  const libraryMantras = useMemo(() => BUILTIN_MANTRAS.filter(m => !myBuiltinIds.includes(m.id)), [myBuiltinIds])
   const image = cfg.imageId ? images.find(i => i.id === cfg.imageId) || null : null
 
   const updateSettings = useCallback(patch => setSettings(s => ({ ...s, ...patch })), [setSettings])
@@ -360,7 +375,8 @@ function App() {
 
   const finishOnboarding = useCallback(
     ({ tradition, mantraId, target }) => {
-      setSettings(s => ({ ...s, tradition, mantraId, target, onboarded: true }))
+      const myMantras = BUILTIN_MANTRAS.some(m => m.id === mantraId) ? [mantraId] : []
+      setSettings(s => ({ ...s, tradition, mantraId, target, myMantras, onboarded: true }))
       setScreen('counter')
     },
     [setSettings]
@@ -536,7 +552,7 @@ function App() {
           {...common}
           sessions={sessions}
           images={images}
-          mantras={mantras}
+          mantras={myMantras}
           currentMantraId={mantra.id}
           onDelete={deleteSession}
           onAdd={addManualSession}
@@ -546,7 +562,10 @@ function App() {
         <Mantras
           {...common}
           settings={cfg}
-          mantras={mantras}
+          mantras={myMantras}
+          library={libraryMantras}
+          onAddToList={id => updateSettings({ myMantras: [...myBuiltinIds.filter(x => x !== id), id] })}
+          onRemoveFromList={id => updateSettings({ myMantras: myBuiltinIds.filter(x => x !== id) })}
           images={images}
           onChange={updateSettings}
           onSaveMantra={saveMantra}
