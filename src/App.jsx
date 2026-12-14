@@ -268,9 +268,19 @@ function App() {
         setUserImages(load('images', []))
         setSettings(s => ({ ...s, ...load('settings', {}) }))
         setAccountId(account.id)
+        const localCurrent = load('current', null)
         const remote = await pullProfile().catch(() => null)
         if (cancelled) return
-        if (remote) applyRemoteProfile(remote)
+        if (remote) {
+          applyRemoteProfile(remote)
+          // Don't lose a mala in progress on this device when the account has none (or fewer)
+          if (localCurrent?.count > (remote.current?.count ?? 0)) {
+            setCurrent(localCurrent)
+            const updatedAt = Date.now()
+            setProfileAt(updatedAt)
+            await pushProfile({ settings: { ...remote.settings, onboarded: true }, current: localCurrent, updatedAt }).catch(() => {})
+          }
+        }
         profileReady.current = true
         await sync()
         if (!remote) {
@@ -284,7 +294,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [account, sync, applyRemoteProfile, setSessions, setUserMantras, setUserImages, setSettings])
+  }, [account, sync, applyRemoteProfile, setSessions, setUserMantras, setUserImages, setSettings, setCurrent])
 
   const signOut = useCallback(async () => {
     try {
