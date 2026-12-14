@@ -322,19 +322,30 @@ export function flushPending() {
   if (flushing) return flushing
   flushing = (async () => {
     const results = []
+    let firstError = null
     try {
       const userId = await getUserId()
-      let pending = load('pending', [])
-      while (pending.length) {
-        const op = pending[0]
-        const result = await runOp(op, userId)
-        if (result) results.push(result)
-        pending = load('pending', []).slice(1)
-        save('pending', pending)
+      // Send each queued change once per flush. A change that fails stays in
+      // the queue for the next try, but no longer blocks the ones after it.
+      const ops = load('pending', [])
+      const failed = new Set()
+      for (const op of ops) {
+        try {
+          const result = await runOp(op, userId)
+          if (result) results.push(result)
+        } catch (err) {
+          console.warn('Could not sync change', op.type, err)
+          failed.add(op)
+          firstError ??= err
+        }
       }
+      // Keep the failed ones plus anything queued while we were sending
+      const queuedMeanwhile = load('pending', []).slice(ops.length)
+      save('pending', [...ops.filter(op => failed.has(op)), ...queuedMeanwhile])
     } finally {
       flushing = null
     }
+    if (firstError) throw firstError
     return results
   })()
   return flushing

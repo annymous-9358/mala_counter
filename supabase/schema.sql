@@ -82,6 +82,18 @@ create policy "mala images upload own folder" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'mala-images' and (storage.foldername(name))[1] = auth.uid()::text);
 
+-- Uploads use "replace if it exists", which also needs read + update on your own folder
+drop policy if exists "mala images read own folder" on storage.objects;
+create policy "mala images read own folder" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'mala-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "mala images update own folder" on storage.objects;
+create policy "mala images update own folder" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'mala-images' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'mala-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
 drop policy if exists "mala images delete own folder" on storage.objects;
 create policy "mala images delete own folder" on storage.objects
   for delete to authenticated
